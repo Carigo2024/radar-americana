@@ -123,6 +123,8 @@ header p{margin:10px 0 0;max-width:62ch;font-size:17.5px}
 .it small{color:var(--mut);display:block}
 .gb{width:100%;background:none;border:0;border-bottom:1px solid var(--line);cursor:pointer;text-align:left;min-height:44px}.gb:hover span{text-decoration:underline}
 .lista{background:var(--soft);border-radius:12px;padding:14px;margin-top:16px}.lista .busca{margin:8px 0}
+.lk{background:none;border:0;padding:0;font:inherit;color:var(--main);text-decoration:underline;text-underline-offset:3px;cursor:pointer;min-height:32px}
+.filtros{display:flex;flex-wrap:wrap;gap:10px;margin:10px 0 0}.filtros label{display:grid;font-size:13px;color:var(--mut);gap:3px}.filtros select{font:inherit;font-size:16px;padding:9px 10px;border:1.5px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink);min-height:44px}
 .mais{background:var(--blue);color:#fff;border:0;border-radius:8px;padding:10px 16px;margin:12px 8px 0 0;cursor:pointer;min-height:44px}
 details{margin-top:10px}
 summary{cursor:pointer;color:var(--main);font-weight:600;padding:8px 0;min-height:44px}
@@ -211,7 +213,7 @@ const ORD=['Indicação','Moção','Requerimento','Projeto de Lei','Projeto de L
 function renderDet(v){
   const anos=['2025','2026'];
   const gmax=Math.max(1,...anos.flatMap(a=>Object.values(v.grp[a])));
-  const anosHtml=anos.map(a=>`<h4 style="margin:16px 0 4px">${a}: <a href="${esc(v.busca)}&Ano=${a}">${n(tot(v.grp[a]))} propostas</a></h4>`+
+  const anosHtml=anos.map(a=>`<h4 style="margin:16px 0 4px">${a}: <button class="lk" data-a="${a}">${n(tot(v.grp[a]))} propostas</button></h4>`+
     G.filter(g=>v.grp[a][g[0]]).map(g=>`<button class="row gb" data-g="${g[0]}" data-a="${a}"><span>${g[1]}</span><div class="bar" style="width:${Math.max(1,v.grp[a][g[0]]/gmax*100)}%;background:${g[2]}"></div><b>${n(v.grp[a][g[0]])}</b></button>`).join('')).join('');
   const aus=v.aus.map(a=>`<div class="it"><a href="${esc(a.u)}">${esc(a.s)}</a><small>${dt(a.d)}${a.aviso?' · a ata registra aviso de ausência (por exemplo, saúde ou licença)':''}</small></div>`).join('');
   const dep=v.dep.map(a=>`<div class="it"><a href="${esc(a.u)}">${esc(a.s)}</a><small>${dt(a.d)}</small></div>`).join('');
@@ -239,7 +241,8 @@ function renderDet(v){
    <p class="nota">Separadas em grupos pela mesma regra para todos os vereadores (veja a regra no fim da página). Toque num grupo para ler proposta por proposta.</p>
    ${anosHtml}
    <div id="pl"></div>
-   <p class="nota">Fonte: exportação oficial do sistema de documentos da Câmara. <a href="${esc(v.busca)}">Ver todas na busca da Câmara</a>.</p>
+   <button class="mais" id="todas">Ver e pesquisar todas as propostas</button>
+   <p class="nota">Fonte: exportação oficial do sistema de documentos da Câmara. Cada proposta tem um link direto para o documento oficial.</p>
   </div>
 
   <div class="bloco"><h3>Votos nominais</h3>
@@ -255,27 +258,40 @@ function renderDet(v){
   </div>`;
   document.getElementById('volta').onclick=()=>{location.hash='';};
   det.querySelectorAll('.gb').forEach(b=>b.onclick=()=>abre(v,b.dataset.g,b.dataset.a));
+  det.querySelectorAll('.lk').forEach(b=>b.onclick=()=>abre(v,'',b.dataset.a));
+  document.getElementById('todas').onclick=()=>abre(v,'','');
 }
 const cache={};
+const TID={'Indicação':125,'Moção':126,'Projeto de Decreto Legislativo':121,'Projeto de Emenda à Lei Orgânica':123,'Projeto de Lei':119,'Projeto de Lei Complementar':120,'Projeto de Resolução':122,'Requerimento':124};
+const doc=(tipo,num,ano)=>`${B}/Proposituras?Numero=${encodeURIComponent(num)}&Ano=${encodeURIComponent(ano)}${TID[tipo]?'&Tipo='+TID[tipo]:''}`;
+const item=(tipo,num,ano,data,ementa,extra)=>`<div class="it">${esc(ementa)}<small>${esc(tipo)} nº ${esc(num)}/${esc(ano)} · ${esc(data)}${extra||''} · <a href="${esc(doc(tipo,num,ano))}">ver documento oficial</a></small></div>`;
 async function abre(v,g,a){
   const box=document.getElementById('pl');
   box.innerHTML='<p class="nota">Carregando…</p>';
   try{ if(!cache[v.id]){const r=await fetch('p/'+v.id+'.json');cache[v.id]=await r.json();} }
   catch(e){box.innerHTML='<p class="nota">Não foi possível carregar a lista agora.</p>';return;}
-  const nome=G.find(x=>x[0]==g)[1];
-  const L=cache[v.id].filter(r=>r[0]==g&&r[6]==a);
-  let lim=50,q='';
+  const L=cache[v.id];let lim=50,q='',fg=g||'',fa=a||'';
+  const anos=[...new Set(L.map(r=>r[6]))].sort();
+  box.innerHTML=`<div class="lista"><h4>Propostas de ${esc(v.nome)}</h4>
+   <div class="filtros">
+    <label>Ano<select id="fa"><option value="">Todos</option>${anos.map(x=>`<option${x==fa?' selected':''}>${x}</option>`).join('')}</select></label>
+    <label>Grupo<select id="fg"><option value="">Todos</option>${G.map(x=>`<option value="${x[0]}"${x[0]==fg?' selected':''}>${x[1]}</option>`).join('')}</select></label>
+   </div>
+   <input class="busca" id="fq" type="search" placeholder="Filtrar por palavra, rua ou bairro" aria-label="Filtrar propostas">
+   <div id="plres"></div>
+   <button class="mais" id="fecha">Fechar lista</button></div>`;
+  const res=document.getElementById('plres');
   const draw=()=>{
-    const F=q?L.filter(r=>r[4].toLowerCase().includes(q)):L;
-    box.innerHTML=`<div class="lista"><h4>${esc(nome)} · ${a} · ${n(F.length)}${q?' encontradas':''}</h4>
-     <input class="busca" id="fq" type="search" placeholder="Filtrar por palavra, rua ou bairro" value="${esc(q)}" aria-label="Filtrar propostas">
-     ${F.slice(0,lim).map(r=>`<div class="it">${esc(r[4])}<small>${esc(r[1])} nº ${esc(r[2])}/${a} · ${esc(r[3])}${r[5]?' · com outros autores':''}</small></div>`).join('')}
-     ${F.length>lim?'<button class="mais" id="mais">Mostrar mais 50</button>':''}
-     <button class="mais" id="fecha">Fechar lista</button></div>`;
-    const fq=document.getElementById('fq');fq.oninput=()=>{q=fq.value.toLowerCase();lim=50;draw();const f=document.getElementById('fq');f.focus();f.setSelectionRange(f.value.length,f.value.length);};
+    const F=L.filter(r=>(!fg||r[0]==fg)&&(!fa||r[6]==fa)&&(!q||NZ(r[4]).includes(q)));
+    res.innerHTML=`<p class="nota"><strong>${n(F.length)}</strong> propostas</p>
+     ${F.slice(0,lim).map(r=>item(r[1],r[2],r[6],r[3],r[4],r[5]?' · com outros autores':'')).join('')}
+     ${F.length>lim?'<button class="mais" id="mais">Mostrar mais 50</button>':''}`;
     const m=document.getElementById('mais');if(m)m.onclick=()=>{lim+=50;draw();};
-    document.getElementById('fecha').onclick=()=>{box.innerHTML='';};
   };
+  document.getElementById('fq').oninput=e=>{q=NZ(e.target.value);lim=50;draw();};
+  document.getElementById('fa').onchange=e=>{fa=e.target.value;lim=50;draw();};
+  document.getElementById('fg').onchange=e=>{fg=e.target.value;lim=50;draw();};
+  document.getElementById('fecha').onclick=()=>{box.innerHTML='';};
   draw();box.scrollIntoView({behavior:'smooth',block:'start'});
 }
 function rota(){
@@ -325,10 +341,10 @@ async function busca(q){
    ${reps.length?`<div class="bloco"><h3>Pedidos que voltaram</h3>
     <div class="alerta">Pedido repetido não prova que a Prefeitura ignorou. Pode ser um problema novo no mesmo lugar, um trecho diferente da rua ou o mesmo pedido feito por mais de um vereador.</div>
     ${reps.map(r=>{const ds=r.k.map(k=>D2.l[k][3]);const ud=[...new Set(ds)];return `<div class="rep"><b>${esc(r.r)}</b> · ${esc(D2.cat[r.c])}<br><span>${n(r.k.length)} pedidos em ${n(ud.length)} datas diferentes${r.b.length?' · '+esc(r.b.join(', ')):''}</span>
-     <details><summary>Ver datas e autores</summary>${r.k.slice().reverse().map(k=>{const x=D2.l[k];return `<div class="it">${esc(x[5])}<small>${esc(x[3])} · ${esc(D2.aut[x[4]])} · Indicação nº ${esc(x[6])}/${esc(x[7])}</small></div>`}).join('')}</details></div>`}).join('')}
+     <details><summary>Ver datas e autores</summary>${r.k.slice().reverse().map(k=>{const x=D2.l[k];return item('Indicação',x[6],x[7],x[3],x[5],' · '+esc(D2.aut[x[4]]))}).join('')}</details></div>`}).join('')}
    </div>`:''}
    <div class="bloco"><h3>Todos os pedidos</h3>
-    ${lista.slice(0,rlim).map(i=>{const x=D2.l[i];return `<div class="it">${esc(x[5])}<small>${esc(x[3])} · ${esc(D2.aut[x[4]])} · Indicação nº ${esc(x[6])}/${esc(x[7])}</small></div>`}).join('')}
+    ${lista.slice(0,rlim).map(i=>{const x=D2.l[i];return item('Indicação',x[6],x[7],x[3],x[5],' · '+esc(D2.aut[x[4]]))}).join('')}
     ${lista.length>rlim?'<button class="mais" id="rmais">Mostrar mais 50</button>':''}
     <p class="nota">O endereço e o assunto de cada pedido foram lidos do texto da indicação por computador e podem ter erros. Ruas com o mesmo nome em bairros diferentes podem aparecer juntas.</p>
    </div>`;
