@@ -1,0 +1,137 @@
+"""Robô de coleta do Radar Americana.
+
+Baixa do site oficial da Câmara de Americana (e do sistema Siscam que ele usa):
+vereadores em exercício, propostas exportadas por autor, sessões e atas.
+Depois monta os arquivos de dados do site.
+
+Uso: python coleta/coletar.py <pasta_de_trabalho> <pasta_cache_atas>
+Coleta devagar (1 pedido por segundo) e se identifica no User-Agent.
+"""
+import os, re, sys, json, time, html, shutil, subprocess, urllib.request, urllib.error
+
+B = 'https://www.camara-americana.sp.gov.br'
+UA = 'RadarAmericana/1.0 (projeto civico independente; contato.radaramericana@gmail.com; coleta lenta)'
+ANO_INICIAL = 2025  # inicio da legislatura atual
+AQUI = os.path.dirname(os.path.abspath(__file__))
+T = os.path.abspath(sys.argv[1])
+CACHE = os.path.abspath(sys.argv[2])
+
+
+def get(url, binario=False, tentativas=4):
+    for k in range(tentativas):
+        try:
+            req = urllib.request.Request(url, headers={'User-Agent': UA})
+            with urllib.request.urlopen(req, timeout=90) as r:
+                dados = r.read()
+            time.sleep(1)
+            return dados if binario else dados.decode('utf-8', 'replace')
+        except Exception as e:
+            print(f'  erro ({k+1}/{tentativas}) {url}: {e}', flush=True)
+            time.sleep(5 * (k + 1))
+    raise RuntimeError(f'falhou: {url}')
+
+
+def salvar(caminho, conteudo):
+    os.makedirs(os.path.dirname(caminho), exist_ok=True)
+    with open(caminho, 'wb' if isinstance(conteudo, bytes) else 'w', encoding=None if isinstance(conteudo, bytes) else 'utf-8') as f:
+        f.write(conteudo)
+
+
+def rodar(script, *args):
+    subprocess.run([sys.executable, '-I', os.path.join(AQUI, script), *args], cwd=T, check=True)
+
+
+def main():
+    os.makedirs(T, exist_ok=True)
+    os.chdir(T)
+
+    print('1. Vereadores em exercício', flush=True)
+    s = get(B + '/Vereadores')
+    ids = sorted(set(re.findall(r'Vereadores/Details\?id=(\d+)', s)), key=int)
+    for i in ids:
+        salvar(f'perfis/{i}.html', get(f'{B}/Vereadores/Details?id={i}'))
+    rodar('perfis.py', 'perfis', 'vereadores.json')
+    V = json.load(open('vereadores.json'))
+
+    print('2. Propostas (exportação oficial por autor)', flush=True)
+    for v in V:
+        pag = get(f"{B}/Proposituras?Autor={v['autor']}")
+        m = re.search(r'https://americana\.siscam\.com\.br/Documentos/Exportar\?[^"]+', pag)
+        if not m:
+            raise RuntimeError(f"sem link de exportação para {v['nome']}")
+        salvar(f"props/{v['id']}.csv", get(html.unescape(m.group(0)), binario=True))
+
+    print('3. Lista de sessões', flush=True)
+    S = {}
+    for p in range(1, 60):
+        s = get(f'{B}/Sessoes?Pagina={p}')
+        novos = 0
+        for m in re.finditer(r'href="/Sessoes/Detalhes/(\d+)"[^>]*>(.*?)</a>', s, re.S):
+            t = html.unescape(' '.join(re.sub(r'<[^>]+>', ' ', m.group(2)).split()))
+            if t and m.group(1) not in S:
+                S[m.group(1)] = t; novos += 1
+        anos = [int(a) for a in re.findall(r'Sess[ãa]o \w+ de (\d{4})', html.unescape(s))]
+        if not novos or (anos and max(anos) < ANO_INICIAL):
+            break
+    alvo = {k: v for k, v in S.items()
+            if re.search(r'(Ordinária|Extraordinária) de (\d{4})', v) and int(re.search(r'de (\d{4})', v).group(1)) >= ANO_INICIAL}
+    json.dump(alvo, open('sessoes_alvo.json', 'w'), ensure_ascii=False)
+    print(f'   {len(alvo)} sessões desde {ANO_INICIAL}', flush=True)
+
+    print('4. Detalhes das sessões e atas', flush=True)
+    ids_arq = os.path.join(CACHE, '_ids.json')
+    IDS = json.load(open(ids_arq)) if os.path.exists(ids_arq) else {}
+    res = {}
+    for sid, tit in alvo.items():
+        for tentativa in range(4):
+            s = get(f'{B}/Sessoes/Detalhes/{sid}')
+            docs = [(m.group(1), html.unescape(' '.join(re.sub(r'<[^>]+>', ' ', m.group(2)).split())))
+                    for m in re.finditer(r'href="/Sessoes/Documento/(\d+)"[^>]*>(.*?)</a>', s, re.S)]
+            if docs:
+                break
+            # a página às vezes volta sem a lista de documentos; tenta de novo
+            print(f'   sessão {sid} veio sem documentos, tentativa {tentativa+1}', flush=True)
+            time.sleep(15)
+        salvar(f'sessdet/{sid}.html', s)
+        if not any(r == 'Ata' for _, r in docs) and sid in IDS:
+            docs.append((IDS[sid], 'Ata'))  # ata já lida antes; a página falhou hoje
+        res[sid] = dict(titulo=tit, docs=docs)
+    json.dump(res, open('sessoes_det.json', 'w'), ensure_ascii=False)
+    linhas = []
+    os.makedirs('atas', exist_ok=True); os.makedirs(CACHE, exist_ok=True)
+    for sid, r in res.items():
+        for did, rot in r['docs']:
+            if rot != 'Ata':
+                continue
+            linhas.append(f'{sid} {did}')
+            cache = os.path.join(CACHE, f'{sid}.txt')
+            if os.path.exists(cache):
+                shutil.copy(cache, f'atas/{sid}.txt'); continue
+            pag = get(f'{B}/Sessoes/Documento/{did}')
+            m = re.search(r'https://americana\.siscam\.com\.br/arquivo\?Id=\d+', pag)
+            if not m:
+                continue
+            bruto = get(m.group(0), binario=True)
+            if bruto[:4] == b'%PDF':
+                salvar(f'atas/{sid}.pdf', bruto)
+                subprocess.run(['pdftotext', '-layout', f'atas/{sid}.pdf', f'atas/{sid}.txt'], check=False)
+            elif bruto[:2] == b'PK':
+                salvar(f'atas/{sid}.docx', bruto)
+                subprocess.run(['pandoc', f'atas/{sid}.docx', '-t', 'plain', '--wrap=none', '-o', f'atas/{sid}.txt'], check=False)
+            if os.path.exists(f'atas/{sid}.txt'):
+                shutil.copy(f'atas/{sid}.txt', cache)
+                print(f'   ata nova: {tit if (tit:=r["titulo"]) else sid}', flush=True)
+    open('atas_ids.txt', 'w').write('\n'.join(linhas) + '\n')
+    IDS.update(dict(l.split() for l in linhas))
+    json.dump(IDS, open(ids_arq, 'w'), indent=0)
+
+    print('5. Leitura das atas e montagem dos dados', flush=True)
+    rodar('atas.py', 'atas', 'vereadores.json', 'sessoes_alvo.json', 'atas.json')
+    os.makedirs('site_dados/p', exist_ok=True)
+    rodar('dados.py', 'site_dados/dados.json', 'site_dados/p')
+    rodar('locais.py', 'site_dados/locais.json', 'site_dados/top.json')
+    print('Coleta concluída.', flush=True)
+
+
+if __name__ == '__main__':
+    main()

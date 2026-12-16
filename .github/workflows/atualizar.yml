@@ -1,0 +1,61 @@
+name: Atualizar o Radar
+
+on:
+  schedule:
+    - cron: '17 7 * * *'   # todo dia às 04:17 de Brasília (07:17 UTC)
+  workflow_dispatch:        # permite rodar na hora, pelo botão "Run workflow"
+
+permissions:
+  contents: write
+  pages: write
+  id-token: write
+
+concurrency:
+  group: radar
+  cancel-in-progress: false
+
+jobs:
+  coletar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Instalar leitores de PDF e Word
+        run: sudo apt-get update -q && sudo apt-get install -y -q poppler-utils pandoc
+
+      - name: Coletar dados na Câmara
+        run: python coleta/coletar.py trabalho dados/atas_txt
+
+      - name: Conferir se a coleta está completa
+        run: python coleta/validar.py trabalho dados/resumo.json dados/resumo_novo.json
+
+      - name: Montar o site
+        run: python coleta/montar.py trabalho _site
+
+      - name: Guardar o resumo e as atas novas
+        run: |
+          mv dados/resumo_novo.json dados/resumo.json
+          git config user.name "radar-robo"
+          git config user.email "contato.radaramericana@gmail.com"
+          git add dados/
+          git diff --cached --quiet || git commit -m "Coleta de $(TZ=America/Sao_Paulo date +%d/%m/%Y)"
+          git push
+
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+
+  publicar:
+    needs: coletar
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - id: deploy
+        uses: actions/deploy-pages@v4
