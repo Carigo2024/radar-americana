@@ -8,7 +8,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@400;600;800&display=swap" rel="stylesheet">
 <style>
-:root{color-scheme:light dark;--bg:light-dark(#fff,#0d1716);--ink:light-dark(#111,#eef3f2);--mut:light-dark(#555,#a9b6b4);--line:light-dark(#e3e7e6,#22312f);--main:light-dark(#0b5d5b,#4fc3bd);--soft:light-dark(#e6f2f1,#13302e);--hot:light-dark(#d9480f,#ff8a50)}
+:root{color-scheme:light dark;--bg:light-dark(#fff,#0b1124);--ink:light-dark(#121521,#eef1f8);--mut:light-dark(#545a6b,#a9b1c6);--line:light-dark(#e2e6ef,#232c48);--main:light-dark(#14307f,#9db2ff);--soft:light-dark(#edf1fb,#141d3a);--hot:light-dark(#c4321a,#ff8467);--red:#c4321a;--blue:#14307f;--gold:#f2b705}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
 body{margin:0;background:var(--bg);color:var(--ink);font:16.5px/1.55 "Schibsted Grotesk",system-ui,sans-serif;overflow-x:clip}
@@ -24,15 +24,46 @@ button{font:inherit;color:inherit}
 <body>
 
 <style>
-header{background:var(--main);color:#fff;padding:34px 0 30px}
+header{background:var(--red);color:#fff;border-bottom:12px solid var(--blue);box-shadow:inset 0 -5px 0 #fff}
+header .w{position:relative;display:grid;grid-template-columns:auto minmax(0,1fr);gap:22px;align-items:center;padding-top:30px;padding-bottom:30px}
+.flag{width:150px;height:auto;display:block;border-radius:4px;box-shadow:0 4px 18px rgba(0,0,0,.28);outline:3px solid #fff}
 header h1{font-size:clamp(34px,7vw,52px);font-weight:800}
 header p{margin:10px 0 0;max-width:62ch;font-size:17.5px}
-.aviso{display:inline-block;margin-top:14px;background:rgba(255,255,255,.16);padding:6px 12px;border-radius:8px;font-size:14px}
+.aviso{display:inline-block;margin-top:14px;background:rgba(0,0,0,.2);padding:6px 12px;border-radius:8px;font-size:14px}
+@media(max-width:620px){header .w{grid-template-columns:1fr;gap:16px}.flag{width:120px}}
 </style>
-<header><div class="w">
+<header>
+
+<div class="w">
+<svg class="flag" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 300 200" role="img" aria-label="Bandeira de Americana">
+<rect width="300" height="200" fill="#c4321a"/>
+<path d="M0 0H50L283 100 50 200H0Z" fill="#fff"/>
+<path d="M0 0H36L244 100 36 200H0Z" fill="#14307f"/>
+<path d="M0 0H16L144 100 16 200H0Z" fill="#fff"/>
+<g transform="translate(48 104)">
+<g fill="#2f7d32">
+<path d="M-24 22C-34 6-33-14-24-28C-28-12-27 6-20 20Z"/>
+<path d="M24 22C34 6 33-14 24-28C28-12 27 6 20 20Z"/>
+<ellipse cx="-29" cy="-14" rx="3.2" ry="6" transform="rotate(-25 -29 -14)"/><ellipse cx="-31" cy="-1" rx="3.2" ry="6" transform="rotate(-10 -31 -1)"/><ellipse cx="-29" cy="12" rx="3.2" ry="6" transform="rotate(20 -29 12)"/>
+<ellipse cx="29" cy="-14" rx="3.2" ry="6" transform="rotate(25 29 -14)"/><ellipse cx="31" cy="-1" rx="3.2" ry="6" transform="rotate(10 31 -1)"/><ellipse cx="29" cy="12" rx="3.2" ry="6" transform="rotate(-20 29 12)"/>
+</g>
+<path d="M-15-33h4v-4h4v4h4v-4h6v4h4v-4h4v4h4v9h-30Z" fill="#8a8f98"/>
+<path d="M-18-23H18V8C18 20 9 27 0 30-9 27-18 20-18 8Z" fill="#f2b705"/>
+<path d="M-15-20H15V7C15 18 7 24 0 27-7 24-15 18-15 7Z" fill="#c4321a"/>
+<g fill="#f2b705">
+<path d="M-6-17h12v3h-4.5v8h-3v-8H-6Z"/>
+<ellipse cx="0" cy="3" rx="5" ry="6"/>
+<circle cx="-9" cy="2" r="2"/><circle cx="9" cy="2" r="2"/>
+</g>
+<g stroke="#f2b705" stroke-width="2.2" stroke-linecap="round"><path d="M-7 21L7 12M7 21L-7 12"/></g>
+<path d="M-24 30C-12 36 12 36 24 30L22 37C10 42-10 42-22 37Z" fill="#c4321a" stroke="#f2b705" stroke-width="1"/>
+</g>
+</svg>
+<div>
 <h1>Radar Americana</h1>
 <p>O que cada um dos 19 vereadores de Americana fez em 2025 e 2026: presença nas sessões, propostas apresentadas e votos. Só dados oficiais da Câmara, cada número com link para a fonte.</p>
-<span class="aviso">Um projeto de Emerson Carigo, morador de Americana. Não é o site da Câmara. Sem notas e sem opinião.</span>
+<span class="aviso">Um projeto de Emerson Carigo, morador de Americana. Não é o site da Câmara nem da Prefeitura. Sem notas e sem opinião.</span>
+</div>
 </div></header>
 
 <style>
@@ -92,7 +123,7 @@ header p{margin:10px 0 0;max-width:62ch;font-size:17.5px}
 .it small{color:var(--mut);display:block}
 .gb{width:100%;background:none;border:0;border-bottom:1px solid var(--line);cursor:pointer;text-align:left;min-height:44px}.gb:hover span{text-decoration:underline}
 .lista{background:var(--soft);border-radius:12px;padding:14px;margin-top:16px}.lista .busca{margin:8px 0}
-.mais{background:var(--main);color:#fff;border:0;border-radius:8px;padding:10px 16px;margin:12px 8px 0 0;cursor:pointer;min-height:44px}
+.mais{background:var(--blue);color:#fff;border:0;border-radius:8px;padding:10px 16px;margin:12px 8px 0 0;cursor:pointer;min-height:44px}
 details{margin-top:10px}
 summary{cursor:pointer;color:var(--main);font-weight:600;padding:8px 0;min-height:44px}
 .nota{font-size:14px;color:var(--mut);margin:8px 0}
@@ -144,6 +175,7 @@ footer{padding:22px 0 40px;font-size:14px;color:var(--mut)}
 <p>Só entram as votações nominais, em que a ata registra o voto de cada vereador. Votações simbólicas e em bloco não mostram o voto individual e ficam de fora. "Ausente na votação" quer dizer que a ata registrou o vereador como ausente naquele momento. O presidente da Câmara normalmente não vota: o relatório oficial do painel de votação registra "Presidente vota: NÃO" e "NÃO VOTA" ao lado do nome dele.</p>
 <p>Conferimos as 567 votações nominais com total de votos escrito na ata. Em 513, a nossa contagem de "sim" bate exatamente. Em 34, a diferença é o voto de suplentes que estavam no lugar de um titular, que não aparecem neste site. Em cerca de 20, a própria ata lista mais votos "sim" do que o total que ela mesma informa. Nesses casos mostramos o voto listado nome a nome.</p>
 <h3>Quem fez</h3>
+<p>A bandeira de Americana no topo é um desenho simplificado feito para este site, com as cores oficiais da cidade. Usá-la não indica ligação com a Prefeitura ou a Câmara.</p>
 <p>Este site é um projeto pessoal de Emerson Carigo, morador de Americana. Foi montado com ajuda de inteligência artificial (Claude) a partir de dados públicos da Câmara. Não tem ligação com a Câmara nem com a Prefeitura.</p>
 <h3>Achou um erro?</h3>
 <p>Escreva para <a href="mailto:contato.radaramericana@gmail.com">contato.radaramericana@gmail.com</a> (contato.radaramericana@gmail.com) dizendo qual número está errado e onde está a fonte oficial. Erros confirmados são corrigidos e a correção fica registrada aqui.</p>
@@ -174,7 +206,7 @@ function renderCards(f){
     <div><b>${n(v.votos['não'])}</b><span>votos "não"</span></div>
    </div></button>`).join('')||'<p>Nenhum vereador encontrado.</p>';
 }
-const G=[['pedido','Pedidos de melhoria','var(--main)'],['cobranca','Perguntas e cobranças','#c2410c'],['homenagem','Homenagens','#a16207'],['lei','Propostas de lei','#1d4ed8'],['outro','Outros','#6b7280']];
+const G=[['pedido','Pedidos de melhoria','var(--main)'],['cobranca','Perguntas e cobranças','var(--hot)'],['homenagem','Homenagens','#d29a00'],['lei','Propostas de lei','#4f6bd8'],['outro','Outros','#7b8194']];
 const ORD=['Indicação','Moção','Requerimento','Projeto de Lei','Projeto de Lei Complementar','Projeto de Decreto Legislativo','Projeto de Resolução','Projeto de Emenda à Lei Orgânica'];
 function renderDet(v){
   const anos=['2025','2026'];
