@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Radar Americana</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 30 20%27%3E%3Crect width=%2730%27 height=%2720%27 fill=%27%23c4321a%27/%3E%3Cpath d=%27M0 0H5L28 10 5 20H0Z%27 fill=%27%23fff%27/%3E%3Cpath d=%27M0 0H3.6L24.4 10 3.6 20H0Z%27 fill=%27%2314307f%27/%3E%3Cpath d=%27M0 0H1.6L14.4 10 1.6 20H0Z%27 fill=%27%23fff%27/%3E%3C/svg%3E">
 <meta name="claude:search" content="Site cívico independente que mostra, só com dados oficiais da Câmara Municipal, o que cada vereador de Americana-SP fez em 2025 e 2026: presença nas sessões, propostas apresentadas e votos nominais. A pessoa toca no nome de um vereador e vê os números com link para a fonte oficial. Visual limpo, fundo branco, pensado para celular. Parecido com um painel de transparência legislativa.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@400;600;800&display=swap" rel="stylesheet">
@@ -362,7 +363,7 @@ cards.addEventListener('click',e=>{const c=e.target.closest('.card');if(c)locati
 document.getElementById('q').addEventListener('input',e=>renderCards(e.target.value));
 addEventListener('hashchange',rota);rota();
 document.getElementById('cob').textContent=`A Câmara lista ${M.sess_total} sessões ordinárias e extraordinárias em 2025 e 2026. ${M.atas} têm ata publicada e ${M.atas_legiveis} puderam ser lidas (a ata da ${M.ilegiveis.map(x=>x.s).join(', ')} é uma imagem sem texto). Atas de sessões recentes ainda não foram publicadas. Última ata lida: ${dt(M.ate)}.`;
-document.getElementById('rod').innerHTML=`Dados coletados em ${dt(M.gerado)} em <a href="${B}">camara-americana.sp.gov.br</a>. Projeto independente, sem ligação com a Câmara, partidos ou candidatos.`;
+document.getElementById('rod').innerHTML=`Dados coletados em ${dt(M.gerado)} em <a href="${B}">camara-americana.sp.gov.br</a>. Um projeto de Emerson Carigo, morador de Americana. Sem ligação com a Câmara ou a Prefeitura. Achou um erro? Escreva para contato.radaramericana@gmail.com.`;
 }
 </script>
 </body>
