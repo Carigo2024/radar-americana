@@ -45,35 +45,50 @@ def rodar(script, *args):
 LIMITE_EXPORTACAO = 400  # desde 18/12/2026 a exportação do Siscam corta em 400 linhas
 
 
-def exportar_periodo(url_base, inicio, fim, linhas, cabecalho):
+def exportar_periodo(url_base, inicio, fim, linhas, cabecalho, vistos, total_pai=None):
     """Baixa a exportação de um período; se vier no limite, divide o período.
 
     A exportação oficial passou a devolver no máximo 400 linhas por pedido,
     sem avisar. Filtrando por DataInicial/DataFinal em pedaços menores que o
     limite, a soma dos pedaços volta a ser a lista completa.
+
+    Trabalha com as linhas como listas (csv.reader), e não como dicionários:
+    assim uma linha com colunas a mais ou a menos não derruba a coleta.
     """
     partes = urllib.parse.urlsplit(url_base)
     q = dict(urllib.parse.parse_qsl(partes.query, keep_blank_values=True))
     q['DataInicial'] = inicio.strftime('%d/%m/%Y')
     q['DataFinal'] = fim.strftime('%d/%m/%Y')
     url = urllib.parse.urlunsplit(partes._replace(query=urllib.parse.urlencode(q)))
-    bruto = get(url, binario=True)
-    leitor = csv.DictReader(io.StringIO(bruto.decode('utf-8-sig', 'replace')), delimiter=';')
-    novas = list(leitor)
-    if len(novas) >= LIMITE_EXPORTACAO and fim > inicio:
-        meio = inicio + (fim - inicio) / 2
-        exportar_periodo(url_base, inicio, meio, linhas, cabecalho)
-        exportar_periodo(url_base, meio + datetime.timedelta(days=1), fim, linhas, cabecalho)
+    bruto = get(url, binario=True).decode('utf-8-sig', 'replace')
+    if bruto.lstrip()[:1] == '<':
+        raise RuntimeError(f'exportação devolveu uma página, não um CSV ({inicio:%d/%m/%Y} a {fim:%d/%m/%Y}): {url}')
+    registros = [r for r in csv.reader(io.StringIO(bruto), delimiter=';') if any(c.strip() for c in r)]
+    if not registros:
         return
+    cab, novas = registros[0], registros[1:]
+    print(f'      {inicio:%d/%m/%Y} a {fim:%d/%m/%Y}: {len(novas)} linhas', flush=True)
+    if len(novas) >= LIMITE_EXPORTACAO and fim > inicio:
+        if total_pai is not None and len(novas) >= total_pai:
+            raise RuntimeError('a exportação parece ignorar o filtro de datas (o pedaço menor veio do mesmo tamanho)')
+        meio = inicio + datetime.timedelta(days=(fim - inicio).days // 2)
+        exportar_periodo(url_base, inicio, meio, linhas, cabecalho, vistos, len(novas))
+        exportar_periodo(url_base, meio + datetime.timedelta(days=1), fim, linhas, cabecalho, vistos, len(novas))
+        return
+    if len(novas) >= LIMITE_EXPORTACAO:
+        print(f'   aviso: {inicio:%d/%m/%Y} sozinho chegou ao limite de {LIMITE_EXPORTACAO} linhas; pode faltar proposta', flush=True)
     if cabecalho[0] is None:
-        cabecalho[0] = leitor.fieldnames
-    vistos = {tuple(l.values()) for l in linhas}
-    linhas.extend(l for l in novas if tuple(l.values()) not in vistos)
+        cabecalho[0] = cab
+    for r in novas:
+        chave = tuple(r)
+        if chave not in vistos:
+            vistos.add(chave)
+            linhas.append(r)
 
 
 def exportar_autor(url_base):
     """Exportação completa de um autor, em trimestres desde ANO_INICIAL."""
-    linhas, cabecalho = [], [None]
+    linhas, cabecalho, vistos = [], [None], set()
     hoje = datetime.date.today()
     for ano in range(ANO_INICIAL, hoje.year + 1):
         for mes in (1, 4, 7, 10):
@@ -81,10 +96,12 @@ def exportar_autor(url_base):
             fim = datetime.date(ano, mes + 3, 1) - datetime.timedelta(days=1) if mes < 10 else datetime.date(ano, 12, 31)
             if inicio > hoje:
                 break
-            exportar_periodo(url_base, inicio, min(fim, hoje), linhas, cabecalho)
+            exportar_periodo(url_base, inicio, min(fim, hoje), linhas, cabecalho, vistos)
+    if cabecalho[0] is None:
+        raise RuntimeError(f'exportação vazia em todos os períodos: {url_base}')
     saida = io.StringIO()
-    escritor = csv.DictWriter(saida, fieldnames=cabecalho[0], delimiter=';', lineterminator='\r\n')
-    escritor.writeheader()
+    escritor = csv.writer(saida, delimiter=';', lineterminator='\r\n')
+    escritor.writerow(cabecalho[0])
     escritor.writerows(linhas)
     return ('\ufeff' + saida.getvalue()).encode('utf-8'), len(linhas)
 
