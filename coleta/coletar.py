@@ -8,6 +8,7 @@ Uso: python coleta/coletar.py <pasta_de_trabalho> <pasta_cache_atas>
 Coleta devagar (1 pedido por segundo) e se identifica no User-Agent.
 """
 import os, re, sys, json, time, html, shutil, subprocess, urllib.request, urllib.error
+import csv, io, datetime, urllib.parse
 
 B = 'https://www.camara-americana.sp.gov.br'
 UA = 'RadarAmericana/1.0 (projeto civico independente; contato.radaramericana@gmail.com; coleta lenta)'
@@ -41,6 +42,53 @@ def rodar(script, *args):
     subprocess.run([sys.executable, '-I', os.path.join(AQUI, script), *args], cwd=T, check=True)
 
 
+LIMITE_EXPORTACAO = 400  # desde 18/12/2026 a exportação do Siscam corta em 400 linhas
+
+
+def exportar_periodo(url_base, inicio, fim, linhas, cabecalho):
+    """Baixa a exportação de um período; se vier no limite, divide o período.
+
+    A exportação oficial passou a devolver no máximo 400 linhas por pedido,
+    sem avisar. Filtrando por DataInicial/DataFinal em pedaços menores que o
+    limite, a soma dos pedaços volta a ser a lista completa.
+    """
+    partes = urllib.parse.urlsplit(url_base)
+    q = dict(urllib.parse.parse_qsl(partes.query, keep_blank_values=True))
+    q['DataInicial'] = inicio.strftime('%d/%m/%Y')
+    q['DataFinal'] = fim.strftime('%d/%m/%Y')
+    url = urllib.parse.urlunsplit(partes._replace(query=urllib.parse.urlencode(q)))
+    bruto = get(url, binario=True)
+    leitor = csv.DictReader(io.StringIO(bruto.decode('utf-8-sig', 'replace')), delimiter=';')
+    novas = list(leitor)
+    if len(novas) >= LIMITE_EXPORTACAO and fim > inicio:
+        meio = inicio + (fim - inicio) / 2
+        exportar_periodo(url_base, inicio, meio, linhas, cabecalho)
+        exportar_periodo(url_base, meio + datetime.timedelta(days=1), fim, linhas, cabecalho)
+        return
+    if cabecalho[0] is None:
+        cabecalho[0] = leitor.fieldnames
+    vistos = {tuple(l.values()) for l in linhas}
+    linhas.extend(l for l in novas if tuple(l.values()) not in vistos)
+
+
+def exportar_autor(url_base):
+    """Exportação completa de um autor, em trimestres desde ANO_INICIAL."""
+    linhas, cabecalho = [], [None]
+    hoje = datetime.date.today()
+    for ano in range(ANO_INICIAL, hoje.year + 1):
+        for mes in (1, 4, 7, 10):
+            inicio = datetime.date(ano, mes, 1)
+            fim = datetime.date(ano, mes + 3, 1) - datetime.timedelta(days=1) if mes < 10 else datetime.date(ano, 12, 31)
+            if inicio > hoje:
+                break
+            exportar_periodo(url_base, inicio, min(fim, hoje), linhas, cabecalho)
+    saida = io.StringIO()
+    escritor = csv.DictWriter(saida, fieldnames=cabecalho[0], delimiter=';', lineterminator='\r\n')
+    escritor.writeheader()
+    escritor.writerows(linhas)
+    return ('\ufeff' + saida.getvalue()).encode('utf-8'), len(linhas)
+
+
 def main():
     os.makedirs(T, exist_ok=True)
     os.chdir(T)
@@ -59,7 +107,9 @@ def main():
         m = re.search(r'https://americana\.siscam\.com\.br/Documentos/Exportar\?[^"]+', pag)
         if not m:
             raise RuntimeError(f"sem link de exportação para {v['nome']}")
-        salvar(f"props/{v['id']}.csv", get(html.unescape(m.group(0)), binario=True))
+        conteudo, total = exportar_autor(html.unescape(m.group(0)))
+        salvar(f"props/{v['id']}.csv", conteudo)
+        print(f"   {v['nome']}: {total} propostas exportadas", flush=True)
 
     print('3. Lista de sessões', flush=True)
     S = {}
