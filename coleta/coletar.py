@@ -62,7 +62,11 @@ def exportar_periodo(url_base, inicio, fim, linhas, cabecalho, vistos, total_pai
     url = urllib.parse.urlunsplit(partes._replace(query=urllib.parse.urlencode(q)))
     bruto = get(url, binario=True).decode('utf-8-sig', 'replace')
     if bruto.lstrip()[:1] == '<':
-        raise RuntimeError(f'exportação devolveu uma página, não um CSV ({inicio:%d/%m/%Y} a {fim:%d/%m/%Y}): {url}')
+        # Período sem propostas: o Siscam devolve uma página em vez de um CSV.
+        # Se for outra coisa (erro do site), a trava do validar.py segura a queda.
+        texto = ' '.join(html.unescape(re.sub(r'<[^>]+>', ' ', re.sub(r'(?is)<(script|style).*?</\1>', ' ', bruto))).split())
+        print(f'      {inicio:%d/%m/%Y} a {fim:%d/%m/%Y}: página em vez de CSV, tratado como período vazio ({texto[:120]})', flush=True)
+        return
     registros = [r for r in csv.reader(io.StringIO(bruto), delimiter=';') if any(c.strip() for c in r)]
     if not registros:
         return
@@ -98,7 +102,8 @@ def exportar_autor(url_base):
                 break
             exportar_periodo(url_base, inicio, min(fim, hoje), linhas, cabecalho, vistos)
     if cabecalho[0] is None:
-        raise RuntimeError(f'exportação vazia em todos os períodos: {url_base}')
+        print('      nenhuma proposta em nenhum período', flush=True)
+        return '\ufeff'.encode('utf-8'), 0
     saida = io.StringIO()
     escritor = csv.writer(saida, delimiter=';', lineterminator='\r\n')
     escritor.writerow(cabecalho[0])
