@@ -29,13 +29,49 @@ jobs:
         run: sudo apt-get update -q && sudo apt-get install -y -q poppler-utils pandoc
 
       - name: Coletar dados na Câmara
-        run: python coleta/coletar.py trabalho dados/atas_txt
+        run: |
+          set +e
+          python coleta/coletar.py trabalho dados/atas_txt 2>&1 | tee coleta.log
+          codigo=${PIPESTATUS[0]}
+          if [ "$codigo" -ne 0 ]; then
+            {
+              echo '## Erro em "Coletar dados na Câmara" (últimas 80 linhas do log)'
+              echo '```'
+              tail -n 80 coleta.log
+              echo '```'
+            } >> "$GITHUB_STEP_SUMMARY"
+          fi
+          exit "$codigo"
 
       - name: Conferir se a coleta está completa
-        run: python coleta/validar.py trabalho dados/resumo.json dados/resumo_novo.json
+        run: |
+          set +e
+          python coleta/validar.py trabalho dados/resumo.json dados/resumo_novo.json 2>&1 | tee validar.log
+          codigo=${PIPESTATUS[0]}
+          if [ "$codigo" -ne 0 ]; then
+            {
+              echo '## Erro em "Conferir se a coleta está completa" (últimas 80 linhas do log)'
+              echo '```'
+              tail -n 80 validar.log
+              echo '```'
+            } >> "$GITHUB_STEP_SUMMARY"
+          fi
+          exit "$codigo"
 
       - name: Montar o site
-        run: python coleta/montar.py trabalho _site
+        run: |
+          set +e
+          python coleta/montar.py trabalho _site 2>&1 | tee montar.log
+          codigo=${PIPESTATUS[0]}
+          if [ "$codigo" -ne 0 ]; then
+            {
+              echo '## Erro em "Montar o site" (últimas 80 linhas do log)'
+              echo '```'
+              tail -n 80 montar.log
+              echo '```'
+            } >> "$GITHUB_STEP_SUMMARY"
+          fi
+          exit "$codigo"
 
       - name: Guardar o resumo e as atas novas
         run: |
