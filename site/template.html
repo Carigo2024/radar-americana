@@ -363,7 +363,7 @@ cards.addEventListener('click',e=>{const c=e.target.closest('.card');if(c)locati
 document.getElementById('q').addEventListener('input',e=>renderCards(e.target.value));
 addEventListener('hashchange',rota);rota();
 document.getElementById('cob').textContent=`A Câmara lista ${M.sess_total} sessões ordinárias e extraordinárias em 2025 e 2026. ${M.atas} têm ata publicada e ${M.atas_legiveis} puderam ser lidas (a ata da ${M.ilegiveis.map(x=>x.s).join(', ')} é uma imagem sem texto). Atas de sessões recentes ainda não foram publicadas. Última ata lida: ${dt(M.ate)}.`;
-document.getElementById('rod').innerHTML=`Dados coletados em ${dt(M.gerado)} em <a href="${B}">camara-americana.sp.gov.br</a>. Um projeto de Emerson Carigo, morador de Americana. Sem ligação com a Câmara ou a Prefeitura. Achou um erro? Escreva para contato.radaramericana@gmail.com.`;
+document.getElementById('rod').innerHTML=`Dados coletados em ${dt(M.gerado)} em <a href="${B}">camara-americana.sp.gov.br</a>.${M.prop_ate&&M.prop_ate!==M.gerado?` Propostas e pedidos por rua atualizados até ${dt(M.prop_ate)}, porque a Câmara passou a exigir verificação humana para baixar a lista de propostas.`:''} Um projeto de Emerson Carigo, morador de Americana. Sem ligação com a Câmara ou a Prefeitura. Achou um erro? Escreva para contato.radaramericana@gmail.com.`;
 }
 </script>
 </body>

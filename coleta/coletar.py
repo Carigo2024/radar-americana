@@ -43,6 +43,8 @@ def rodar(script, *args):
 
 
 LIMITE_EXPORTACAO = 400  # desde 18/12/2026 a exportação do Siscam corta em 400 linhas
+SITE = 'https://radaramericana.com.br'  # site publicado, fonte das propostas congeladas
+RESPOSTAS = {'csv': 0, 'pagina': 0}  # o que a exportação devolveu nesta coleta
 
 
 def exportar_periodo(url_base, inicio, fim, linhas, cabecalho, vistos, total_pai=None):
@@ -62,11 +64,13 @@ def exportar_periodo(url_base, inicio, fim, linhas, cabecalho, vistos, total_pai
     url = urllib.parse.urlunsplit(partes._replace(query=urllib.parse.urlencode(q)))
     bruto = get(url, binario=True).decode('utf-8-sig', 'replace')
     if bruto.lstrip()[:1] == '<':
+        RESPOSTAS['pagina'] += 1
         # Período sem propostas: o Siscam devolve uma página em vez de um CSV.
         # Se for outra coisa (erro do site), a trava do validar.py segura a queda.
         texto = ' '.join(html.unescape(re.sub(r'<[^>]+>', ' ', re.sub(r'(?is)<(script|style).*?</\1>', ' ', bruto))).split())
         print(f'      {inicio:%d/%m/%Y} a {fim:%d/%m/%Y}: página em vez de CSV, tratado como período vazio ({texto[:120]})', flush=True)
         return
+    RESPOSTAS['csv'] += 1
     registros = [r for r in csv.reader(io.StringIO(bruto), delimiter=';') if any(c.strip() for c in r)]
     if not registros:
         return
@@ -111,6 +115,32 @@ def exportar_autor(url_base):
     return ('\ufeff' + saida.getvalue()).encode('utf-8'), len(linhas)
 
 
+def congelar_propostas(V):
+    """Reaproveita as propostas que já estão no site publicado.
+
+    Desde 18/12/2026 a Câmara exige verificação humana para baixar o CSV de
+    propostas, e o robô não passa por ela (nem deve). Nesse caso as propostas
+    ficam como estavam na última publicação, e presença e votos seguem
+    atualizando pelas atas. O site mostra até quando as propostas valem.
+    """
+    pag = get(SITE + '/')
+    d = re.search(r'<script type="application/json" id="dados">(.*?)</script>', pag, re.S)
+    t = re.search(r'<script type="application/json" id="top">(.*?)</script>', pag, re.S)
+    if not d or not t:
+        raise RuntimeError('não achei os dados no site publicado para congelar as propostas')
+    os.makedirs('congeladas/p', exist_ok=True)
+    salvar('congeladas/dados.json', d.group(1).replace('<\\/', '</'))
+    salvar('congeladas/top.json', t.group(1).replace('<\\/', '</'))
+    salvar('congeladas/locais.json', get(SITE + '/locais.json', binario=True))
+    for v in V:
+        try:
+            salvar(f"congeladas/p/{v['id']}.json", get(f"{SITE}/p/{v['id']}.json", binario=True, tentativas=2))
+        except RuntimeError:
+            print(f"   {v['nome']}: sem lista de propostas no site publicado", flush=True)
+    base = json.load(open('congeladas/dados.json', encoding='utf-8'))['meta']
+    print(f"   propostas congeladas como estavam em {base.get('prop_ate', base['gerado'])}", flush=True)
+
+
 def main():
     os.makedirs(T, exist_ok=True)
     os.chdir(T)
@@ -132,6 +162,10 @@ def main():
         conteudo, total = exportar_autor(html.unescape(m.group(0)))
         salvar(f"props/{v['id']}.csv", conteudo)
         print(f"   {v['nome']}: {total} propostas exportadas", flush=True)
+    if RESPOSTAS['csv'] == 0 and RESPOSTAS['pagina'] > 0:
+        print('   A exportação não entregou nenhum arquivo (a Câmara pede verificação humana).', flush=True)
+        shutil.rmtree('props', ignore_errors=True)
+        congelar_propostas(V)
 
     print('3. Lista de sessões', flush=True)
     S = {}

@@ -1,6 +1,11 @@
 import sys,os,csv,glob,json,collections,re
 sys.path.insert(0,os.path.dirname(os.path.abspath(__file__)))
 from local import rua,bairro,cat,N,CATN
+if os.path.exists('congeladas/locais.json'):
+    # propostas congeladas (ver coletar.py): os pedidos por rua ficam como estavam
+    import shutil
+    shutil.copy('congeladas/locais.json',sys.argv[1]); shutil.copy('congeladas/top.json',sys.argv[2])
+    print('pedidos por rua congelados'); sys.exit(0)
 rows={}
 for f in glob.glob('props/*.csv'):
     for r in csv.DictReader(open(f,encoding='utf-8-sig'),delimiter=';'):
