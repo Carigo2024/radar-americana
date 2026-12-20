@@ -40,6 +40,7 @@ jobs:
               tail -n 80 coleta.log
               echo '```'
             } >> "$GITHUB_STEP_SUMMARY"
+            echo "::error title=Erro Radar $(basename coleta.log .log)::$(tail -n 20 coleta.log | sed 's/%/%25/g' | awk '{printf "%s%%0A", $0}')"
           fi
           exit "$codigo"
 
@@ -55,6 +56,7 @@ jobs:
               tail -n 80 validar.log
               echo '```'
             } >> "$GITHUB_STEP_SUMMARY"
+            echo "::error title=Erro Radar $(basename validar.log .log)::$(tail -n 20 validar.log | sed 's/%/%25/g' | awk '{printf "%s%%0A", $0}')"
           fi
           exit "$codigo"
 
@@ -70,6 +72,7 @@ jobs:
               tail -n 80 montar.log
               echo '```'
             } >> "$GITHUB_STEP_SUMMARY"
+            echo "::error title=Erro Radar $(basename montar.log .log)::$(tail -n 20 montar.log | sed 's/%/%25/g' | awk '{printf "%s%%0A", $0}')"
           fi
           exit "$codigo"
 
